@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.pt
+*.db
+*.gpkg
+*.npz
+dataset/nuplan/
+.ipynb_checkpoints/
+build/
+dist/
+*.egg-info/
+tree.txt
