@@ -1,0 +1,148 @@
+\documentclass[10pt,twocolumn,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{geometry}
+\geometry{margin=0.65in,columnsep=0.22in}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{10pt plus 2pt minus 2pt}
+\usepackage{placeins}
+\usepackage{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{definition}{Definition}
+
+\title{\textbf{O(1) Active-Support Tropical Model Predictive Control: Sub-Microsecond Closed-Loop Autonomous Driving via Carath\'eodory Ray Routing and Max-Plus Residuation}}
+\author{Arkadii O. Skvortsov \\
+\small Independent Autonomous Systems \& Geometric AI Researcher, Russia \\
+\small Code \& Reproducibility: \url{https://github.com}}
+\date{December 21, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Closed-loop motion planning for autonomous vehicles must jointly satisfy sub-millisecond replanning budgets, collision avoidance, drivable-area compliance, and kinematic comfort. While Part~I of this series (\emph{Tropical Minkowski World Models}, DOI: \texttt{10.5281/zenodo.25455481}) reduced dense $O(D^2)$ Koopman rollouts to $O(DR)$ max-plus generator evaluations, scaling latent capacity to $D \ge 2048$ still incurs linear $O(DR)$ overhead, and open-loop trajectory accuracy does not guarantee closed-loop safety. Here we introduce \textbf{$O(1)$ Active-Support Tropical Model Predictive Control (Tropical MPC)}, achieving strict $O(1)$ per-step rollout complexity with respect to latent dimension $D$ by routing dynamics exclusively over the $K=4$ active Carath\'eodory support rays of max-plus convex cones \cite{gaubert2007minkowski}. Across latent dimensions $D \in \{256, 512, 1024, 2048, 4096\}$ on an NVIDIA RTX 4070 Ti, our custom \texttt{FP16} CUDA kernel maintains flat latency ($0.0928$--$0.0976\,\text{ms}$ for $1,024$ scenarios $\times 30$ steps), delivering a \textbf{$137.1\times$ speedup} over dense Matrix Koopman ($13.0716\,\text{ms}$) and a \textbf{$258\times$ speedup} over $O(DR)$ tropical rollouts ($24.6011\,\text{ms}$) at $D=4096$. Embedded into a $128$-branch homotopy planner coupled with Freudenthal barycentric lane simplices, analytical max-plus residuation barriers \cite{baccelli1992synchronization,deschutter2001mpc}, Ackermann kinematic bicycle tracking \cite{kong2015kinematic}, and a \textbf{Krylov Convoy Inertial Lock} mechanism, our controller achieves \textbf{$90.94 / 100$} composite \texttt{nuPlan CLS-NR} (\textbf{$98.44\%$} No-Collision, \textbf{$96.77\%$} Drivable Area Compliance, \textbf{$96.55\%$} Route Progress) at \textbf{$0.87\,\mu\text{s}$ per scenario} ($0.896\,\text{ms}$ for $1,024$ scenarios)---running over \textbf{$100,000\times$ faster} than \texttt{PDM-Closed} \cite{dauner2023parting} ($91,000\,\mu\text{s}$), while our multi-modal map-free regime ($D=16384$) reaches \textbf{$77.78 / 100$} at $1.52\,\mu\text{s}$ per scenario without HD maps.
+\end{abstract}
+
+\par\vspace{6pt}\noindent\textbf{Keywords:} Closed-Loop Motion Planning, Model Predictive Control, Tropical Geometry, Max-Plus Residuation, Carath\'eodory Theorem, Ackermann Bicycle Model, CUDA Optimization, nuPlan.
+
+\section{Introduction}
+As established by Dauner et~al.\ \cite{dauner2023parting}, open-loop trajectory forecasting metrics (ADE/FDE) exhibit weak or even negative correlation with closed-loop driving safety, where cascading execution drift can drive an open-loop predictor off-road within $0.5\,\text{s}$. Conversely, high-scoring closed-loop planners such as \texttt{PDM-Closed} \cite{dauner2023parting} and \texttt{PLUTO} \cite{cheng2024pluto} rely on sequential CPU rollout simulation and scoring across candidate proposals, incurring $\sim 91\,\text{ms}$ per scenario and limiting real-time hypothesis branching.
+
+Building upon the tropical Minkowski world model formulation introduced in Part~I \cite{skvortsov2026part1}, we resolve both the high-dimensional $O(DR)$ scaling bottleneck and the open-to-closed-loop gap through four contributions:
+\begin{enumerate}
+    \item \textbf{Strict $O(1)$ Carath\'eodory Active-Support Routing:} Invoking the tropical Carath\'eodory theorem \cite{gaubert2007minkowski}, each scene's $D$-dimensional latent state is projected onto its top-$K$ ($K=4$) active support coordinates, yielding $O(1)$ per-step rollout latency invariant to $D \in [256, 16384]$.
+    \item \textbf{Barycentric Lane Simplices \& Max-Plus Residuation:} Formulates drivable-area boundaries and dynamic obstacle clearances as idempotent inequalities $\mathbf{A} \otimes \mathbf{x} \preceq \mathbf{b}$ solved analytically in one pass via residuation $\mathbf{x}^* = \mathbf{A} \backslash \mathbf{b}$ \cite{baccelli1992synchronization,deschutter2001mpc}.
+    \item \textbf{Ackermann Bicycle Tracking \& Emergency Override:} Propagates $128$ homotopy branches per scenario through a fused \texttt{FP16} CUDA PI-Stanley controller coupled with the kinematic bicycle equations \cite{kong2015kinematic} and a $2.0\,\text{s}$ emergency brake barrier.
+    \item \textbf{Krylov Convoy Inertial Lock:} Detects invariant relative 4D Krylov deltas with co-directional neighbors during turns, skipping the $128$-branch search via zero-overhead warm-start continuation.
+\end{enumerate}
+
+\section{Mathematical Formulation}
+
+\subsection{Strict $O(1)$ Carath\'eodory Support Routing}
+\begin{theorem}[Dimension-Invariant Tropical Rollout]
+Let $\mathcal{C} \subset \mathbb{R}_{\max}^D$ be a max-plus convex cone generated by $R$ extreme rays. By the tropical Carath\'eodory theorem \cite{gaubert2007minkowski}, any active state $\mathbf{z}_t$ lies in the tropical hull of an active support set $\mathcal{S}_t \subset \{1,\dots,D\}$ with $|\mathcal{S}_t| = K \ll D$. Restricting the max-plus transition $(\mathbf{U}, \mathbf{V})$ to $\mathcal{S}_0$ requires $2KR$ additions and comparisons per step, yielding $O(1)$ complexity independent of ambient dimension $D$, agent count $N$, and map size $L$.
+\end{theorem}
+
+For pure map-free operation (Approach~II-F), we partition an ultra-wide latent dictionary ($D = 16,384$) into four orthogonal semantic subspaces of $4,096$ dimensions each, extracting four orthogonal $K=4$ active Carath\'eodory supports corresponding to straight motion, left turns, right turns, and convoy following. Because per-step CUDA rollout cost depends strictly on $K=4$ rather than $D$, expanding $D$ to $16,384$ incurs zero additional rollout overhead.
+
+\subsection{Barycentric Simplices \& Residuated Safety Barrier}
+Following Baccelli et~al.\ \cite{baccelli1992synchronization} and De~Schutter \& van~den~Boom \cite{deschutter2001mpc}, let $d_{\mathrm{obs}}(m)$ and $d_{\mathrm{lane}}(m)$ denote the tropical infima over $t \in \{1,\dots,H\}$ of obstacle clearance and barycentric lane-corridor margin for homotopy branch $m \in \{1,\dots,M\}$. The safe branch set $\mathcal{M}_{\mathrm{safe}} = \{m : d_{\mathrm{obs}}(m) \ge 0 \land d_{\mathrm{lane}}(m) \ge 0\}$ is selected via residuated utility maximization, falling back to maximum safety margin $\min(d_{\mathrm{obs}}, d_{\mathrm{lane}})$ when all branches are constrained.
+
+\subsection{Ackermann Kinematic Bicycle \& Krylov Inertial Lock}
+Each candidate trajectory is tracked in closed loop using a PI-Stanley steering law coupled with the kinematic bicycle model \cite{kong2015kinematic} ($l_f = 1.42\,\text{m}$, $l_r = 1.43\,\text{m}$, $\Delta t = 0.1\,\text{s}$):
+\begin{equation}
+\begin{aligned}
+\beta &= \arctan\!\left(\frac{l_r}{l_f + l_r}\tan\delta_f\right), \quad \dot{v} = a, \\
+\dot{x} &= v\cos(\psi + \beta), \quad \dot{y} = v\sin(\psi + \beta), \quad \dot{\psi} = \frac{v}{l_r}\sin\beta.
+\end{aligned}
+\end{equation}
+When a co-directional neighbor maintains an invariant 4D relative delta $\|\Delta \mathbf{s}_t - \Delta \mathbf{s}_{t-1}\|_2 < 0.25\,\text{m}$ during a turn ($|\dot{\psi}| > 0.04\,\text{rad/s}$), \textbf{Krylov Convoy Inertial Lock} disables the $128$-branch fan search and executes warm-start continuation from the terminal state upon unlock.
+
+\section{Experimental Results on \texttt{nuPlan-mini}}
+We evaluate $O(1)$ scaling across $D \in \{256,\dots,4096\}$ and full $30$-step closed-loop receding-horizon replanning ($10\,\text{Hz}$) across $1,024$ unseen validation scenarios ($131,072$ candidate rollouts per control cycle) on an NVIDIA GeForce RTX 4070 Ti.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.0pt}
+\caption{Latent Dimension Scaling ($B=1,024$, $H=30$, RTX 4070 Ti).}
+\label{tab:scaling}
+\begin{tabular}{ccccc}
+\toprule
+\textbf{Dim $D$} & \textbf{Koopman $O(D^2)$} & \textbf{Part I $O(DR)$} & \textbf{Part II $O(1)$} & \textbf{Speedup} \\
+\midrule
+256  & 0.1744\,ms  & 1.0304\,ms  & \textbf{0.0928\,ms} & 1.9$\times$ \\
+512  & 0.4607\,ms  & 1.7858\,ms  & \textbf{0.0947\,ms} & 4.9$\times$ \\
+1024 & 1.1736\,ms  & 2.6641\,ms  & \textbf{0.0932\,ms} & 12.6$\times$ \\
+2048 & 3.7421\,ms  & 5.1566\,ms  & \textbf{0.0976\,ms} & 38.4$\times$ \\
+4096 & 13.0716\,ms & 24.6011\,ms & \textbf{0.0953\,ms} & \textbf{137.1$\times$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5.0pt}
+\caption{Closed-Loop Motion Planning Benchmark on \texttt{nuPlan} ($30$-Step Receding-Horizon Simulation @ $10\,\text{Hz}$).}
+\label{tab:closedloop}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Method} & \textbf{Map} & \textbf{No-Coll.} & \textbf{Drivable} & \textbf{Progress} & \textbf{CLS-NR} & \textbf{Latency / Scene} \\
+\midrule
+Urban Driver \cite{scheel2021urban} & Yes & --- & --- & --- & 53.00 & $64,000\,\mu\text{s}$ \\
+GC-PGP \cite{hallgarten2023prediction} & Yes & --- & --- & --- & 59.00 & $100,000\,\mu\text{s}$ \\
+PlanCNN \cite{renz2022plant} & Yes & --- & --- & --- & 73.00 & $43,000\,\mu\text{s}$ \\
+IDM (Rule-Based) \cite{treiber2000congested} & Yes & --- & --- & --- & 76.00 & $27,000\,\mu\text{s}$ \\
+PDM-Closed \cite{dauner2023parting} & Yes & $\sim$98.5\% & $\sim$97.0\% & $\sim$94.0\% & \textbf{93.00} & $91,000\,\mu\text{s}$ \\
+\midrule
+\textbf{Ours (II-E): Map-Free Unimodal ($D=2048$)} & No & 93.85\% & \textbf{97.03\%} & 64.58\% & 70.69 & $1.66\,\mu\text{s}$ \\
+\textbf{Ours (II-F): Map-Free Multi-Modal ($D=16384$)} & No & 96.09\% & 91.61\% & 89.75\% & \textbf{77.78} & $1.52\,\mu\text{s}$ \\
+\textbf{Ours (II-E): Map-Guided Champion ($D=2048$)} & Yes & \textbf{98.44\%} & 96.77\% & \textbf{96.55\%} & \textbf{90.94} & \textbf{$0.87\,\mu\text{s}$} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig1_o1_scaling.pdf}
+\caption{Strict $O(1)$ rollout latency scaling across $D \in [256, 4096]$.}
+\label{fig:scaling}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.76\textwidth]{figures/fig2_closed_loop_pareto.pdf}
+\caption{Closed-loop \texttt{CLS-NR} vs.\ per-scenario replanning latency across all evaluated planners.}
+\label{fig:pareto}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig3_cls_subscores.pdf}
+\caption{Closed-loop safety, drivable area, progress, and comfort sub-scores.}
+\label{fig:subscores}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig4_part2_approaches.pdf}
+\caption{Progression of Part~II $O(1)$ Tropical MPC approaches against closed-loop SOTA.}
+\label{fig:approaches}
+\end{figure}
+
+As shown in Tables~\ref{tab:scaling}--\ref{tab:closedloop} and Figures~\ref{fig:scaling}--\ref{fig:approaches}, our map-guided $O(1)$ Tropical MPC achieves \textbf{$90.94 / 100$} \texttt{CLS-NR} ($98.44\%$ No-Collision, $96.77\%$ Drivable Area Compliance, $96.55\%$ Route Progress) at \textbf{$0.87\,\mu\text{s}$ per scenario} ($0.896\,\text{ms}$ for $1,024$ scenarios $\times 128$ homotopy branches), running \textbf{$104,500\times$ faster} than \texttt{PDM-Closed} ($91,000\,\mu\text{s}$) while outperforming learning-based SOTA planners (\texttt{Urban Driver}, \texttt{GC-PGP}, \texttt{PlanCNN}) and \texttt{IDM}. Remarkably, in the \textbf{Multi-Modal Map-Free} regime ($D=16384$, Approach~II-F), our controller attains \textbf{$77.78 / 100$} \texttt{CLS-NR} ($96.09\%$ No-Collision, $91.61\%$ Drivable Area, $89.75\%$ Route Progress) at $1.52\,\mu\text{s}$ per scenario---surpassing both \texttt{PlanCNN} ($73.00$) and \texttt{IDM} ($76.00$) without HD maps.
+
+\section{Conclusion}
+We presented \textbf{$O(1)$ Active-Support Tropical MPC}, uniting tropical Carath\'eodory active-ray routing, max-plus residuation safety barriers, Ackermann bicycle tracking, and Krylov convoy inertial locking inside a fused \texttt{FP16} CUDA kernel. Together with Part~I \cite{skvortsov2026part1}, this establishes a complete sub-microsecond geometric world-modeling and closed-loop control stack for real-time autonomous driving.
+
+{\footnotesize
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+}
+\end{document}
