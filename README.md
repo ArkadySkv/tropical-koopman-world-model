@@ -23,7 +23,7 @@ Sub-millisecond 4D multi-agent trajectory world modeling and motion planning on 
 - `models/` — `MinkowskiTropicalBundleWorldModel`, `TropicalAtlasWorldModel`, and SOTA baselines (`VectorNetTransformerPlanner`, `RectifiedFlowPlanner`, `MapMatrixDeepKoopman`).
 - `scripts/` — zero-dependency SQLite/GPKG extractors (`extract_nuplan_trajectories.py`, `extract_nuplan_lanes.py`), isolated benchmarks, and figure generators (`build_paper_artifacts.py`).
 - `DECISIONS.md` & `MATH_PAPER.md` — formal mathematical derivations and complete negative controls audit.
-- `paper/figures/` — 300 DPI vector figures (PDF & PNG).
+- `paper/` — LaTeX manuscript (`main.tex` + `references.bib`), 300 DPI vector figures (PDF & PNG), and Zenodo preprint PDF.
 
 ## Quickstart & Reproduction
 ```bash
@@ -37,3 +37,11 @@ PYTHONPATH=. python3 scripts/run_all_approaches_isolated.py
 # 3. Run full SOTA map-guided benchmark & Approach D+
 PYTHONPATH=. python3 scripts/run_final_sota_trilogy_benchmark.py
 PYTHONPATH=. python3 scripts/train_approach_d_plus.py
+
+# 4. Build paper figures, docs, notebook, and Zenodo PDF preprint
+python3 scripts/build_paper_artifacts.py
+python3 scripts/generate_zenodopdf.py
+
+# 5. Compile the LaTeX manuscript (requires pdflatex + bibtex)
+cd paper && pdflatex main.tex && bibtex main && pdflatex main.tex && pdflatex main.tex
+

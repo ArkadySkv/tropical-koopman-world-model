@@ -10,3 +10,6 @@ build/
 dist/
 *.egg-info/
 tree.txt
+DECISIONS.md
+*.log
+__pycache__/
