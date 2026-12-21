@@ -65,8 +65,8 @@ Evaluated across `nuPlan-mini` Trajectory Logs ($5,120$ scenarios across 4 citie
 - `csrc/tropical_v3_fused.cu` — Part I lock-free `FP16` CUDA kernel with `__shfl_xor_sync` warp butterfly reductions.
 - `models/` — `MinkowskiTropicalBundleWorldModel`, `TropicalAtlasWorldModel`, and SOTA baselines (`VectorNetTransformerPlanner`, `RectifiedFlowPlanner`, `MapMatrixDeepKoopman`).
 - `scripts/` — SQLite/GPKG data extractors (`extract_nuplan_trajectories.py`, `extract_nuplan_lanes.py`), isolated benchmarks, `FP16`/`FP32` rebuttal checks (`run_rebuttal_checks.py`), and figure generators (`build_paper_artifacts.py`).
-- `paper/` — Part I LaTeX manuscript (`main.tex`, `references.bib`) and 300 DPI vector figures.
-- `part2_closed_loop_o1/` — Part II $O(1)$ Carathéodory active-support CUDA kernels (`csrc/tropical_o1_support.cu`, `csrc/tropical_champion_mpc.cu`), closed-loop simulation scripts (`bench_o1_scaling.py`, `run_champion_closed_loop.py`, `run_multimodal_mapfree_and_fig4.py`), 300 DPI figures, and LaTeX manuscript (`part2_closed_loop_o1/paper/`).
+- `paper/` — 300 DPI vector figures.
+- `part2_closed_loop_o1/` — Part II $O(1)$ Carathéodory active-support CUDA kernels (`csrc/tropical_o1_support.cu`, `csrc/tropical_champion_mpc.cu`), closed-loop simulation scripts (`bench_o1_scaling.py`, `run_champion_closed_loop.py`, `run_multimodal_mapfree_and_fig4.py`), 300 DPI figures
 - `MATH_PAPER.md` — formal mathematical derivations across tropical semifields and max-plus convex cones.
 
 ---
@@ -88,9 +88,6 @@ python3 part2_closed_loop_o1/scripts/bench_o1_scaling.py
 python3 part2_closed_loop_o1/scripts/run_champion_closed_loop.py
 python3 part2_closed_loop_o1/scripts/run_multimodal_mapfree_and_fig4.py
 
-# 4. Compile LaTeX manuscripts (requires pdflatex + bibtex)
-cd paper && pdflatex main.tex && bibtex main && pdflatex main.tex && pdflatex main.tex
-cd ../part2_closed_loop_o1/paper && pdflatex main.tex && bibtex main && pdflatex main.tex && pdflatex main.tex
 ```
 
 ## Citation
