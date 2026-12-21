@@ -1,9 +1,13 @@
 # Tropical Minkowski World Models & O(1) Active-Support Tropical MPC
 
+[![Part I DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25455481.svg)](https://doi.org/10.5281/zenodo.25455481)
+[![Part II DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25488036.svg)](https://doi.org/10.5281/zenodo.25488036)
+[![License: MIT](https://shields.io)](LICENSE)
+
 Sub-millisecond 4D multi-agent trajectory forecasting and sub-microsecond closed-loop autonomous driving on the idempotent semifield $(\mathbb{R} \cup \{-\infty\}, \max, +)$, combining Minkowski extreme-ray generator bundles, Carathéodory $O(1)$ active-ray routing, Freudenthal simplicial lattice swarm contraction, barycentric road-lane simplices, and custom lock-free `FP16` CUDA kernels.
 
 - **Part I (4D Multi-Agent Trajectory Forecasting):** *Tropical Minkowski World Models: Sub-Millisecond 4D Multi-Agent Trajectory Forecasting via Warp-Fused Max-Plus CUDA Kernels* — [Zenodo Preprint (`DOI: 10.5281/zenodo.25455481`)](https://doi.org)
-- **Part II ($O(1)$ Closed-Loop Motion Planning):** *O(1) Active-Support Tropical Model Predictive Control: Sub-Microsecond Closed-Loop Autonomous Driving via Carathéodory Ray Routing and Max-Plus Residuation* (`part2_closed_loop_o1/`)
+- **Part II ($O(1)$ Closed-Loop Motion Planning):** *O(1) Active-Support Tropical Model Predictive Control: Sub-Microsecond Closed-Loop Autonomous Driving via Carathéodory Ray Routing and Max-Plus Residuation* — [Zenodo Preprint (`DOI: 10.5281/zenodo.25488036`)](https://doi.org/10.5281/zenodo.25488036) (`part2_closed_loop_o1/`)
 
 ---
 
@@ -33,7 +37,7 @@ Evaluated across `nuPlan-mini` Trajectory Logs ($5,120$ scenarios across 4 citie
 
 ---
 
-## 2. Part II Benchmarks: Strict $O(1)$ Scaling & Closed-Loop Autonomous Driving (`part2_closed_loop_o1/`)
+## 2. Part II Benchmarks: Strict $O(1)$ Scaling & Closed-Loop Autonomous Driving — [Zenodo Preprint (`DOI: 10.5281/zenodo.25488036`)](https://doi.org/10.5281/zenodo.25488036) (`part2_closed_loop_o1/`)
 
 ### A. Strict $O(1)$ Latent Dimension Scaling ($B = 1,024$ Scenarios $\times 30$ Steps, RTX 4070 Ti)
 
@@ -60,13 +64,25 @@ Evaluated across `nuPlan-mini` Trajectory Logs ($5,120$ scenarios across 4 citie
 
 ---
 
+### C. Zero-Shot Cross-Dataset Validation (`nuScenes v1.0-mini`, 334 Windows) & End-to-End SOTA
+
+| Method | Regime | No-Collision / Safe | Latency / Scene |
+|---|---|---|---|
+| UniAD (`CVPR 2023`) | Open-Loop | 99.69% | 555,000 $\mu$s |
+| VAD (`ICCV 2023`) | Open-Loop | 99.78% | 222,000 $\mu$s |
+| SparseDrive (`2024`) | Open-Loop | 99.90% | 111,000 $\mu$s |
+| Neg-Control: Disabling BCOQ Residuation | Closed-Loop | 89.82% | 0.94 $\mu$s |
+| **Ours: Zero-Shot $O(1)$ Tropical MPC** | **Closed-Loop** | **100.00%** | **5.98 $\mu$s** |
+
+---
+
 ## 3. Repository Structure
 
 - `csrc/tropical_v3_fused.cu` — Part I lock-free `FP16` CUDA kernel with `__shfl_xor_sync` warp butterfly reductions.
 - `models/` — `MinkowskiTropicalBundleWorldModel`, `TropicalAtlasWorldModel`, and SOTA baselines (`VectorNetTransformerPlanner`, `RectifiedFlowPlanner`, `MapMatrixDeepKoopman`).
 - `scripts/` — SQLite/GPKG data extractors (`extract_nuplan_trajectories.py`, `extract_nuplan_lanes.py`), isolated benchmarks, `FP16`/`FP32` rebuttal checks (`run_rebuttal_checks.py`), and figure generators (`build_paper_artifacts.py`).
 - `paper/` — 300 DPI vector figures.
-- `part2_closed_loop_o1/` — Part II $O(1)$ Carathéodory active-support CUDA kernels (`csrc/tropical_o1_support.cu`, `csrc/tropical_champion_mpc.cu`), closed-loop simulation scripts (`bench_o1_scaling.py`, `run_champion_closed_loop.py`, `run_multimodal_mapfree_and_fig4.py`), 300 DPI figures
+- `part2_closed_loop_o1/` — Part II $O(1)$ Carathéodory active-support CUDA kernels (`csrc/tropical_o1_support.cu`, `csrc/tropical_champion_mpc.cu`), closed-loop simulation scripts (`bench_o1_scaling.py`, `run_champion_closed_loop.py`, `run_multimodal_mapfree_and_fig4.py`, `eval_nuscenes_and_negatives.py`), 300 DPI figures
 - `MATH_PAPER.md` — formal mathematical derivations across tropical semifields and max-plus convex cones.
 
 ---
@@ -87,6 +103,7 @@ PYTHONPATH=. python3 scripts/run_rebuttal_checks.py
 python3 part2_closed_loop_o1/scripts/bench_o1_scaling.py
 python3 part2_closed_loop_o1/scripts/run_champion_closed_loop.py
 python3 part2_closed_loop_o1/scripts/run_multimodal_mapfree_and_fig4.py
+python3 part2_closed_loop_o1/scripts/eval_nuscenes_and_negatives.py`, `eval_nuscenes_and_negatives.py
 
 ```
 
@@ -99,5 +116,14 @@ python3 part2_closed_loop_o1/scripts/run_multimodal_mapfree_and_fig4.py
   publisher    = {Zenodo},
   doi          = {10.5281/zenodo.25455481},
   url          = {https://doi.org}
+}
+
+@misc{skvortsov2026part2,
+  author       = {Skvortsov, Arkadii O.},
+  title        = {O(1) Active-Support Tropical Model Predictive Control: Sub-Microsecond Closed-Loop Autonomous Driving via Carath{\'e}odory Ray Routing and Max-Plus Residuation},
+  year         = {2026},
+  publisher    = {Zenodo},
+  doi          = {10.5281/zenodo.25488036},
+  url          = {https://doi.org/10.5281/zenodo.25488036}
 }
 ```
